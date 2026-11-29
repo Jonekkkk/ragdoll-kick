@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#303a3e">
+  <title>Ragdoll Kick</title>
+  <link rel="stylesheet" href="style.css?v=6a">
+  <script src="js/version.js?v=6a"></script>
+  <script defer src="js/main.js?v=6a"></script>
+  <script defer src="js/physics.js?v=5b.1"></script>
+  <script defer src="js/ragdoll.js"></script>
+  <script defer src="js/player.js?v=5b"></script>
+  <script defer src="js/ball.js?v=5a"></script>
+  <script defer src="js/bot.js?v=6a"></script>
+  <script defer src="js/game.js?v=6a"></script>
+  <script defer src="js/input.js?v=4c"></script>
+  <script defer src="js/themes.js"></script>
+  <script defer src="js/fx.js?v=6a"></script>
+  <script defer src="js/shop.js?v=5a"></script>
+  <script defer src="js/daily.js?v=6a"></script>
+  <script defer src="js/save.js?v=6a"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/ui.js?v=6a"></script>
+</head>
+<body>
+<main id="arena" aria-label="Ragdoll Kick">
+  <canvas id="pitch" aria-label="Football stadium with your player on the left and the bot on the right"></canvas>
+  <header class="matchbar" id="match-hud" hidden>
+    <span id="match-dev" hidden>DEV</span>
+    <div class="scoreboard" aria-label="Scoreboard">
+      <span class="team home" id="home-team">YOU</span><b id="home-score">0</b><div class="clock"><small id="clock-label">MATCH</small><strong id="timer">1:00</strong></div><b id="away-score">0</b><span class="team away" id="away-team">BOT</span>
+    </div>
+    <span id="twist-tag" class="twist-tag" hidden></span>
+    <div class="tools">
+      <output id="fps" hidden></output>
+      <button id="settings" class="square" aria-label="Settings"><span class="gear" aria-hidden="true">⚙</span></button>
+      <button id="practice-toggle" aria-controls="practice-tools" aria-expanded="false" hidden>Practice</button>
+      <button id="pause" class="square" aria-label="Pause match"><i class="pause-symbol"></i></button>
+    </div>
+    <div id="practice-tools" role="group" aria-label="Practice tools" hidden>
+      <div class="practice-actions">
+        <button id="practice-reset">Reset ball</button>
+        <button id="practice-orbs" aria-pressed="false"><span>Orbs</span> <span id="practice-orb-state" aria-hidden="true">Off</span></button>
+        <div class="practice-conditions">
+          <button id="practice-time">Time of day · <span id="practice-theme"></span></button>
+          <button id="practice-season">Season · <span id="practice-season-name"></span></button>
+          <button id="practice-weather">Weather · <span id="practice-weather-name"></span></button>
+        </div>
+        <button id="practice-pick" aria-controls="practice-effects" aria-expanded="false">Goal effect · <span id="practice-current"></span></button>
+        <button id="practice-test">Test now</button>
+        <button id="practice-modifier-pick" class="practice-wide" aria-controls="practice-modifiers" aria-expanded="false">Modifier · <span id="practice-modifier-current">None</span></button>
+      </div>
+      <div id="practice-effects" role="group" aria-label="Goal effects" hidden></div>
+      <div id="practice-modifiers" role="group" aria-label="Modifiers" hidden></div>
+    </div>
+  </header>
+  <div class="controls" id="match-controls" hidden>
+    <div id="side-hints" aria-hidden="true" hidden><span>P1</span><span>P2</span></div>
+    <div class="stick" id="stick" aria-hidden="true"><span class="knob" id="knob"></span><i class="aim-arrow" id="aim-arrow" hidden></i></div>
+    <div class="stick" aria-hidden="true" hidden><span class="knob"></span><i class="aim-arrow" hidden></i></div>
+    <div class="move-help"><span class="touch-help">Drag to move · Pull and release to kick · Up to jump</span><span class="key-help">A / D Move · W Jump · J Kick</span></div>
+    <output id="local-debug" aria-live="off" hidden></output>
+  </div>
+  <div id="announcement" class="announcement" aria-live="polite" hidden><small id="call-label"></small><strong id="call-text"></strong></div>
+  <output id="twist-banner" role="status" hidden></output>
+  <output id="dev-error-toast" role="alert" hidden></output>
+  <div id="veil" hidden>
+    <section class="screen screen-home" id="main-menu" aria-labelledby="menu-title" hidden>
+      <div class="menu-progress">
+        <div class="progress-chip"><span class="coin-icon" aria-hidden="true"></span><strong id="menu-coins">0</strong> Coins</div>
+        <div class="progress-chip level-chip">
+          <strong id="menu-level">Level 1</strong>
+          <progress id="menu-xp" max="100" value="0" aria-label="Level progress"></progress>
+        </div>
+        <button class="menu-button dev-entry" id="menu-dev" hidden>DEV</button>
+      </div>
+      <div class="menu-panel home-panel">
+        <h1 id="menu-title" tabindex="-1">Ragdoll Kick</h1>
+        <ul class="menu-list screen-items home-actions">
+          <li><button class="menu-button menu-accent menu-entry" id="play">Play <span aria-hidden="true">→</span></button></li>
+          <li><button class="menu-button" id="daily-open">Daily <span class="daily-dot" id="daily-badge" aria-hidden="true" hidden></span></button></li>
+          <li><button class="menu-button" id="shop-open">Shop</button></li>
+          <li><button class="menu-button" id="profile-open">Profile</button></li>
+          <li><button class="menu-button" id="menu-settings">Settings</button></li>
+        </ul>
+      </div>
+    </section>
+    <section class="screen" id="daily-card" aria-labelledby="daily-title" hidden>
+      <div class="menu-panel progress-panel">
+        <header class="menu-heading">
+          <button class="menu-button menu-back" id="daily-back"><span aria-hidden="true">←</span> Back</button>
+          <h2 id="daily-title" tabindex="-1">Daily</h2>
+          <span class="progress-date" id="daily-date"></span>
+        </header>
+        <section aria-labelledby="daily-reward-title">
+          <h3 id="daily-reward-title">Daily reward</h3>
+          <ol class="daily-days" id="daily-days"></ol>
+          <div class="daily-claim-row">
+            <button class="menu-button menu-accent" id="daily-claim">Claim daily reward</button>
+            <span id="daily-reset"></span>
+            <output id="daily-feedback" role="status"></output>
+          </div>
+        </section>
+        <section aria-labelledby="daily-quests-title">
+          <div class="progress-subheading"><h3 id="daily-quests-title">Daily quests</h3><span id="daily-reroll"></span></div>
+          <ul class="progress-list quest-list" id="daily-quests"></ul>
+        </section>
+      </div>
+    </section>
+
+    <section class="screen" id="profile-card" aria-labelledby="profile-title" hidden>
+      <div class="menu-panel progress-panel profile-panel">
+        <header class="menu-heading">
+          <button class="menu-button menu-back" id="profile-back"><span aria-hidden="true">←</span> Back</button>
+          <h2 id="profile-title" tabindex="-1">Profile</h2>
+          <div class="level-chip">
+            <strong id="profile-level"></strong>
+            <progress id="profile-xp" aria-label="Level progress"></progress>
+            <span id="profile-xp-text"></span>
+          </div>
+        </header>
+        <div class="profile-content">
+          <section aria-labelledby="profile-stats-title">
+            <h3 id="profile-stats-title">vs Bot</h3>
+            <dl class="profile-stats" id="profile-stats"></dl>
+            <h3>2 Players</h3>
+            <dl class="profile-stats" id="profile-local"></dl>
+          </section>
+          <section class="profile-achievements" aria-labelledby="profile-achievements-title">
+            <div class="progress-subheading"><h3 id="profile-achievements-title">Achievements</h3><span id="profile-unlocked"></span></div>
+            <ul class="progress-list achievement-list" id="profile-achievements" tabindex="0" aria-label="Achievement progress"></ul>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="play-menu" aria-labelledby="play-title" hidden>
+      <div class="menu-panel level-panel">
+        <header class="menu-heading">
+          <button class="menu-button menu-back" id="play-back"><span aria-hidden="true">←</span> Back</button>
+          <h2 id="play-title" tabindex="-1">Play</h2>
+          <div class="play-switch" role="group" aria-label="Match rules">
+            <button class="menu-button" id="classic-tab" aria-controls="classic-modes" aria-pressed="true">Classic</button>
+            <button class="menu-button" id="twists-tab" aria-controls="twist-modes" aria-pressed="false">Twists</button>
+          </div>
+        </header>
+        <ul class="menu-list screen-items play-list" id="classic-modes">
+          <li><button class="menu-button level-button" id="training"><strong>Training</strong><span class="level-description">Practice alone. No score, no timer.</span></button></li>
+          <li><button class="menu-button level-button" id="vs-bot"><strong>vs Bot</strong><span class="level-description">Beat the bot. Earn coins and XP.</span></button></li>
+          <li><button class="menu-button level-button" id="two-players"><strong>2 Players</strong><span class="level-description">Same phone, two players.</span></button></li>
+        </ul>
+        <div id="twist-modes" hidden>
+          <ul class="menu-list" id="twist-grid" tabindex="0" aria-label="Match modifiers"></ul>
+          <div class="twist-actions">
+            <button class="menu-button menu-accent" id="twist-vs-bot">vs Bot</button>
+            <button class="menu-button" id="twist-two-players">2 Players</button>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="screen" id="shop-card" aria-labelledby="shop-title" hidden>
+      <div class="menu-panel shop-panel">
+        <header class="menu-heading shop-heading">
+          <button class="menu-button menu-back" id="shop-back"><span aria-hidden="true">←</span> Back</button>
+          <h2 id="shop-title" tabindex="-1">Shop</h2>
+          <div class="progress-chip"><span class="coin-icon" aria-hidden="true"></span><strong id="shop-coins">0</strong> Coins</div>
+        </header>
+        <div class="shop-tabs" id="shop-tabs" role="group" aria-label="Item categories"></div>
+        <div class="shop-content">
+          <div class="shop-catalog">
+            <p id="shop-owned"></p>
+            <div class="shop-scroll" id="shop-scroll"><div class="shop-grid" id="shop-grid" role="group" aria-label="Items"></div></div>
+          </div>
+          <div class="shop-detail">
+            <div class="shop-stage">
+              <canvas id="shop-preview" aria-label="Selected cosmetic on the pitch"></canvas>
+              <canvas id="shop-inspection" aria-label="Item at four times scale and at game scale standing, running and ragdolled" hidden></canvas>
+            </div>
+            <div class="shop-item-details">
+              <h3 id="shop-item-name"></h3>
+              <span class="shop-rarity" id="shop-item-rarity"></span>
+              <span id="shop-item-price"></span>
+              <button class="menu-button" id="shop-replay" aria-label="Replay explosion">↻ Replay</button>
+            </div>
+            <button class="menu-button menu-accent" id="shop-action"></button>
+            <span class="shop-feedback" id="shop-feedback" role="status"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+    <section class="screen" id="level-menu" aria-labelledby="level-title" hidden>
+      <div class="menu-panel level-panel">
+        <header class="menu-heading">
+          <button class="menu-button menu-back" id="levels-back"><span aria-hidden="true">←</span> Back</button>
+          <h2 id="level-title" tabindex="-1">Choose a level</h2>
+          <div class="progress-chip level-balance" aria-live="polite"><span class="coin-icon" aria-hidden="true"></span><strong id="level-coins">0</strong> Coins</div>
+        </header>
+        <ul class="menu-list level-list screen-items" id="levels"></ul>
+      </div>
+    </section>
+    <section class="screen" id="hacker-confirm" role="dialog" aria-modal="true" aria-labelledby="hacker-title" hidden>
+      <div class="menu-panel match-panel">
+        <h2 id="hacker-title" tabindex="-1">Unlock Hacker?</h2>
+        <p class="hacker-price"><span class="coin-icon" aria-hidden="true"></span><strong id="hacker-purchase-price"></strong></p>
+        <output id="hacker-purchase-status" role="status"></output>
+        <ul class="menu-list">
+          <li><button class="menu-button menu-accent" id="hacker-buy">Buy</button></li>
+          <li><button class="menu-button" id="hacker-cancel">Cancel</button></li>
+        </ul>
+      </div>
+    </section>
+    <section class="screen" id="settings-card" aria-labelledby="settings-title" hidden>
+      <div class="menu-panel settings-panel">
+        <header class="menu-heading">
+          <button class="menu-button menu-back" id="settings-back"><span aria-hidden="true">←</span> Back</button>
+          <h2 id="settings-title" tabindex="-1">Settings</h2>
+        </header>
+        <div class="settings-content" id="settings-content">
+          <div class="settings-grid">
+            <label class="setting slider-setting" for="volume">Master volume <input id="volume" type="range" min="0" max="100" step="1"></label>
+            <label class="setting slider-setting" for="joystick-size">Joystick size <output id="joystick-percent" aria-hidden="true"></output><input id="joystick-size" type="range" min="50" max="150" step="1"></label>
+            <button class="menu-button setting" id="mute" aria-pressed="false">Mute <span class="switch" aria-hidden="true"></span></button>
+            <div class="setting side-setting">
+              <span id="joystick-side-label">Joystick side</span>
+              <div class="joystick-sides" role="group" aria-labelledby="joystick-side-label">
+                <button class="menu-button" id="joystick-left" aria-pressed="true">Left</button>
+                <button class="menu-button" id="joystick-right" aria-pressed="false">Right</button>
+              </div>
+            </div>
+            <button class="menu-button setting" id="vibration" aria-pressed="true">Vibration <span class="switch" aria-hidden="true"></span></button>
+            <button class="menu-button setting" id="settings-fullscreen"><span class="fullscreen-label">Fullscreen</span><span class="fullscreen-icon" aria-hidden="true">⛶</span></button>
+            <label class="setting theme-setting">
+              <span>Time of day</span>
+              <select id="time-of-day"></select>
+            </label>
+            <label class="setting theme-setting">
+              <span>Season</span>
+              <select id="season"></select>
+            </label>
+            <label class="setting theme-setting">
+              <span>Weather</span>
+              <select id="weather"></select>
+            </label>
+          </div>
+          <section class="settings-stats" aria-labelledby="stats-title">
+            <div class="stats-heading">
+              <h3 id="stats-title">Stats</h3>
+              <button class="menu-button" id="reset-progress">Reset progress</button>
+            </div>
+            <dl>
+              <div><dt>Matches</dt><dd data-stat="matches">0</dd></div>
+              <div><dt>Wins</dt><dd data-stat="wins">0</dd></div>
+              <div><dt>Losses</dt><dd data-stat="losses">0</dd></div>
+              <div><dt>Goals scored</dt><dd data-stat="goalsFor">0</dd></div>
+              <div><dt>Conceded</dt><dd data-stat="goalsAgainst">0</dd></div>
+              <div><dt>Win streak</dt><dd data-stat="currentStreak">0</dd></div>
+              <div><dt>Best streak</dt><dd data-stat="bestStreak">0</dd></div>
+            </dl>
+            <h4 id="local-stats-title">2 Players</h4>
+            <dl aria-labelledby="local-stats-title">
+              <div><dt>Matches</dt><dd data-local-stat="matches">0</dd></div>
+              <div><dt>P1 wins</dt><dd data-local-stat="p1Wins">0</dd></div>
+              <div><dt>P2 wins</dt><dd data-local-stat="p2Wins">0</dd></div>
+            </dl>
+          </section>
+          <small class="build-id" data-build-id></small>
+        </div>
+      </div>
+    </section>
+    <section class="screen" id="reset-card" role="alertdialog" aria-modal="true" aria-labelledby="reset-title" aria-describedby="reset-description" hidden>
+      <div class="menu-panel match-panel">
+        <h2 id="reset-title" tabindex="-1">Reset progress?</h2>
+        <p id="reset-description">Your coins, XP, levels, stats, cosmetics and achievement progress will be reset. Hacker will be locked.</p>
+        <ul class="menu-list">
+          <li><button class="menu-button menu-accent" id="reset-cancel">Cancel</button></li>
+          <li><button class="menu-button" id="reset-confirm">Reset progress</button></li>
+        </ul>
+      </div>
+    </section>
+    <section class="screen" id="pause-card" role="dialog" aria-modal="true" aria-labelledby="pause-title" hidden>
+      <div class="menu-panel match-panel">
+        <div class="pause-heading">
+          <h2 id="pause-title">Paused</h2>
+          <button class="menu-button dev-entry" id="pause-dev" hidden>DEV</button>
+        </div>
+        <ul class="menu-list">
+          <li><button class="menu-button menu-accent" id="resume">Resume</button></li>
+          <li class="match-only"><button class="menu-button" id="restart">Restart</button></li>
+          <li id="practice-pause-reset-item" hidden><button class="menu-button" id="practice-pause-reset">Reset ball</button></li>
+          <li><button class="menu-button" id="quit">Quit to Menu</button></li>
+        </ul>
+        <p id="practice-no-rewards" hidden>Training: no rewards</p>
+        <div class="pause-tools match-only">
+          <button class="menu-button" id="show-fps" aria-pressed="false">Show FPS <span class="switch" aria-hidden="true"></span></button>
+          <button class="menu-button" id="fullscreen"><span class="fullscreen-label">Fullscreen</span></button>
+          <button class="menu-button" id="pause-settings" aria-label="Settings"><span class="gear" aria-hidden="true">⚙</span></button>
+        </div>
+      </div>
+    </section>
+    <section class="screen" id="result-card" role="dialog" aria-modal="true" aria-labelledby="result-title" hidden>
+      <div class="menu-panel match-panel">
+        <header class="result-heading">
+          <h2 id="result-title" tabindex="-1"></h2>
+          <p id="result-score"></p>
+          <p id="result-dev" hidden>DEV match: no rewards</p>
+          <p id="result-local" hidden>2 Players: no rewards</p>
+          <p id="result-twist" hidden><strong id="result-twist-name"></strong><span>Quests and achievements don’t count.</span></p>
+        </header>
+        <div class="result-rewards" id="result-rewards" hidden>
+          <div class="reward-line">
+            <strong><span class="coin-icon" aria-hidden="true"></span><span id="reward-coins">+0</span> Coins</strong>
+            <strong id="reward-xp"></strong>
+            <button class="menu-button" id="skip-rewards">Skip</button>
+          </div>
+          <progress id="result-xp" max="100" value="0" aria-label="Level progress"></progress>
+          <div id="level-up" class="level-up" role="status"></div>
+          <ul id="result-progress" tabindex="0" aria-label="Quest and achievement progress" hidden></ul>
+        </div>
+        <ul class="menu-list">
+          <li><button class="menu-button menu-accent" id="rematch">Rematch</button></li>
+          <li id="change-level-item"><button class="menu-button" id="change-level">Change Level</button></li>
+          <li><button class="menu-button" id="result-menu">Menu</button></li>
+        </ul>
+      </div>
+    </section>
+  </div>
+  <output id="achievement-toast" role="status" hidden></output>
+</main>
+<template id="dev-template">
+  <section class="screen" id="dev-card" role="dialog" aria-modal="true" aria-labelledby="dev-title" hidden>
+    <div class="menu-panel dev-panel">
+      <header class="menu-heading">
+        <h2 id="dev-title" tabindex="-1">Developer options</h2>
+        <button class="menu-button" id="dev-daily-open" aria-expanded="false" aria-controls="dev-daily">Daily</button>
+        <button class="menu-button" id="dev-flex-open" aria-expanded="false" aria-controls="dev-flex">Hacker flexes</button>
+        <button class="menu-button" id="dev-errors-open" aria-controls="dev-errors" aria-expanded="false">Errors</button>
+        <button class="menu-button" id="dev-off">Turn off dev options</button>
+        <button class="menu-button" id="dev-back">Back</button>
+        <button class="menu-button menu-accent" id="dev-resume" hidden>Resume</button>
+      </header>
+      <div class="dev-columns" id="dev-commands">
+        <section class="dev-group" aria-labelledby="dev-progress-title">
+          <h3 id="dev-progress-title">Progress</h3>
+          <button class="menu-button setting" id="dev-infinite" aria-pressed="false">Infinite coins <span class="switch" aria-hidden="true"></span></button>
+          <div class="dev-row" role="group" aria-label="Add coins">
+            <button class="menu-button" data-coins="100">+100</button>
+            <button class="menu-button" data-coins="1000">+1000</button>
+            <button class="menu-button" data-coins="10000">+10000</button>
+          </div>
+          <form class="dev-row" id="dev-coin-form">
+            <input id="dev-coin-value" type="number" inputmode="numeric" min="0" step="1" required aria-label="Saved coin amount">
+            <button class="menu-button">Set coins</button>
+          </form>
+          <div class="dev-row">
+            <button class="menu-button" id="dev-add-xp">+100 XP</button>
+            <div class="dev-stepper" role="group" aria-label="Set level">
+              <button class="menu-button" data-level-step="-1" aria-label="Lower level">−</button>
+              <output id="dev-level" aria-live="polite"></output>
+              <button class="menu-button" data-level-step="1" aria-label="Raise level">+</button>
+            </div>
+          </div>
+          <div class="dev-row">
+            <button class="menu-button" id="dev-unlock-items">Unlock all items</button>
+            <button class="menu-button" id="dev-lock-items">Lock all items</button>
+          </div>
+          <div class="dev-row">
+            <button class="menu-button" id="dev-unlock-hacker">Unlock Hacker</button>
+            <button class="menu-button" id="dev-lock-hacker">Lock Hacker</button>
+          </div>
+        </section>
+        <section class="dev-group" aria-labelledby="dev-match-title">
+          <h3 id="dev-match-title">Match</h3>
+          <div class="dev-actions">
+            <button class="menu-button setting" data-dev-toggle="botOff" aria-pressed="false">Bot AI off <span class="switch" aria-hidden="true"></span></button>
+            <button class="menu-button setting" data-dev-toggle="freezeTimer" aria-pressed="false">Freeze timer <span class="switch" aria-hidden="true"></span></button>
+            <button class="menu-button" id="dev-reset-ball" data-live>Reset ball</button>
+            <button class="menu-button setting" data-dev-toggle="hitboxes" aria-pressed="false">Show hitboxes <span class="switch" aria-hidden="true"></span></button>
+            <button class="menu-button setting" data-dev-toggle="botDebug" aria-pressed="false">Bot debug <span class="switch" aria-hidden="true"></span></button>
+            <button class="menu-button" id="dev-reset-round" data-live>Reset round</button>
+            <button class="menu-button setting" id="dev-fps" aria-pressed="false">Show FPS <span class="switch" aria-hidden="true"></span></button>
+            <button class="menu-button" id="dev-clear-orbs" data-live>Clear orbs</button>
+          </div>
+          <div class="dev-row dev-orbs" role="group" aria-labelledby="dev-spawn-label">
+            <span id="dev-spawn-label">Spawn orb</span>
+            <button class="menu-button" data-orb="giant" data-live>Giant</button>
+            <button class="menu-button" data-orb="rocket" data-live>Rocket</button>
+            <button class="menu-button" data-orb="freeze" data-live>Freeze</button>
+          </div>
+          <div class="dev-row dev-goals">
+            <label for="dev-explosion">Explosion</label>
+            <select class="menu-button" id="dev-explosion"></select>
+            <select class="menu-button" id="dev-goal-target" aria-label="Affected players">
+              <option value="both">Both players</option>
+              <option value="opponent">Opponent only</option>
+              <option value="scorer">Scorer only</option>
+            </select>
+            <button class="menu-button" id="dev-goal-preview">Preview</button>
+          </div>
+          <div class="dev-row dev-goals dev-twists">
+            <label for="dev-next-twist">Next modifier</label>
+            <select class="menu-button" id="dev-next-twist"><option value="">None</option></select>
+            <output id="dev-active-twist" aria-live="polite">Active · None</output>
+          </div>
+        </section>
+      </div>
+      <section class="dev-group" id="dev-flex" aria-labelledby="dev-flex-title" hidden>
+        <h3 id="dev-flex-title">Hacker flex preview</h3>
+        <div class="dev-row" id="dev-flex-moves"></div>
+        <label class="slider-setting" for="dev-flex-flair">
+          Flair <input id="dev-flex-flair" type="range" min="0" max="100" step="1">
+          <output id="dev-flex-flair-value"></output>
+        </label>
+        <label class="slider-setting" for="dev-flex-mistake">
+          Flex mistake <input id="dev-flex-mistake" type="range" min="0" max="100" step="1">
+          <output id="dev-flex-mistake-value"></output>
+        </label>
+        <button class="menu-button setting" id="dev-flex-off" aria-pressed="false">Flexes off <span class="switch" aria-hidden="true"></span></button>
+      </section>
+      <section class="dev-group" id="dev-daily" aria-labelledby="dev-daily-title" hidden>
+        <h3 id="dev-daily-title">Daily</h3>
+        <output id="dev-daily-status" aria-live="polite"></output>
+        <div class="dev-row">
+          <button class="menu-button" id="dev-day-prev">Previous day</button>
+          <button class="menu-button" id="dev-day-next">Next day</button>
+          <button class="menu-button" id="dev-day-real">Use device date</button>
+        </div>
+        <div class="dev-row">
+          <button class="menu-button" id="dev-daily-reset">Reset daily state</button>
+          <button class="menu-button" id="dev-quest-complete">Complete a quest</button>
+        </div>
+        <div class="dev-row">
+          <select class="menu-button" id="dev-achievement-select" aria-label="Achievement to unlock"></select>
+          <button class="menu-button" id="dev-achievement-unlock">Unlock an achievement</button>
+        </div>
+      </section>
+      <section class="dev-group" id="dev-errors" aria-labelledby="dev-errors-title" hidden>
+        <div class="dev-row">
+          <h3 id="dev-errors-title">Errors</h3>
+          <button class="menu-button" id="dev-errors-copy" disabled>Copy</button>
+          <span id="dev-errors-status" role="status"></span>
+        </div>
+        <textarea id="dev-errors-log" aria-labelledby="dev-errors-title" readonly rows="8" placeholder="No errors this session"></textarea>
+      </section>
+      <small class="build-id" data-build-id></small>
+    </div>
+  </section>
+</template>
+</body>
+</html>
